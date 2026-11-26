@@ -1,0 +1,26 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ขอเพลง — SeptemberSong</title>
+<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#14121a;color:#f4f1fa}
+input,button{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #444;font-size:16px}
+button{background:#ffb703;color:#111;font-weight:700;border:0}li{margin:8px 0}</style></head><body>
+<h1>🎵 ขอเพลง</h1>
+<form id="f"><input id="name" placeholder="ชื่อ หรือเลขโต๊ะ" maxlength="30">
+<input id="link" placeholder="วางลิงก์ YouTube ที่นี่" required><button>ส่งเข้าคิว</button></form>
+<p id="msg" role="status"></p><h3>กำลังเล่น</h3><p id="now">-</p><h3>คิวถัดไป</h3><ol id="q"></ol>
+<script>
+const $ = i => document.getElementById(i), label = s => `${s.title} — ${s.name}`;
+async function load(){
+  try { const d = await (await fetch('/api/state')).json();
+    $('now').textContent = d.current ? label(d.current) : 'ยังไม่มีเพลง';
+    $('q').replaceChildren(...d.queue.map(s => Object.assign(document.createElement('li'), {textContent: label(s)})));
+  } catch {}
+}
+$('f').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+  try { const r = await fetch('/api/request', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: $('name').value, link: $('link').value})});
+    const d = await r.json(); $('msg').textContent = r.ok ? '✅ เข้าคิวแล้ว: ' + d.song.title : '❌ ' + d.error; if (r.ok) $('link').value = ''; load();
+  } catch { $('msg').textContent = '❌ ส่งไม่สำเร็จ เช็ก Wi-Fi'; }
+  b.disabled = false;
+};
+load(); setInterval(load, 3000);
+</script></body></html>
