@@ -1,0 +1,87 @@
+/* September — สไตล์ร่วมของหน้าลูกค้าและแอดมิน
+   ออกแบบสำหรับมือถือกว้าง 360–430px ก่อน โทนมืดอบอุ่นแบบร้านอาหารกลางคืน สีเน้นเหลืองอำพัน */
+:root{
+  --bg:#140f0b;--bg2:#1c1510;--card:#241a13;--card2:#2e2219;--line:#4a3627;
+  --text:#f7ede3;--muted:#c4ad98;--amber:#ffb547;--amber-soft:#ffb54726;--ok:#86d494;--err:#ff8f7e;
+  --r:16px;--gap:12px;--safe:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100dvh;overflow-x:hidden;color:var(--text);line-height:1.5;
+  background:radial-gradient(120% 60% at 50% -10%,#3a2414 0%,transparent 60%),var(--bg);
+  font-family:"Noto Sans Thai","Sukhumvit Set","Thonburi","Leelawadee UI","Sarabun",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px}
+[hidden]{display:none!important}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}
+a{color:var(--amber)}
+img{max-width:100%}
+
+/* ช่องกรอก 16px กัน iOS ซูม ปุ่มสูงอย่างน้อย 44px */
+input,select,button{font:inherit;font-size:16px;border-radius:12px;min-height:48px;max-width:100%}
+input,select{width:100%;padding:11px 14px;background:#0f0b08;color:var(--text);border:1px solid var(--line)}
+input::placeholder{color:#8f7a68}
+input:focus,select:focus{outline:2px solid var(--amber);outline-offset:1px}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;min-height:26px;height:26px;padding:0;margin:0;flex:none;
+  border:2px solid #7a5b40;border-radius:8px;background:#0f0b08;display:grid;place-content:center;cursor:pointer}
+input[type=checkbox]:checked{background:var(--amber);border-color:var(--amber)}
+input[type=checkbox]:checked::after{content:"✓";color:#21160b;font-weight:900;font-size:17px;line-height:1}
+button{border:0;padding:10px 16px;background:var(--amber);color:#21160b;font-weight:700;cursor:pointer;min-height:44px;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+button:active{transform:translateY(1px)}
+button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+button.danger{background:#4b2019;color:#ffd5cc;border:1px solid #6b2d22}
+button.big{min-height:54px;font-size:18px;border-radius:14px}
+button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+
+.card{background:var(--card);border:1px solid #3a2a1e;border-radius:var(--r);padding:14px;margin:0 0 var(--gap)}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.row>input,.row>select{flex:1 1 0;min-width:0}.row>button{flex:none}
+.grow,.row>.grow{flex:1 1 0;min-width:0}
+.stack>*+*{margin-top:8px}
+.muted{color:var(--muted);font-size:14px}
+.ok{color:var(--ok)}.err{color:var(--err)}
+.warn{background:#46300f;color:#ffe1a8;border:1px solid #7a5418;border-radius:12px;padding:10px 12px;white-space:pre-line;font-size:15px}
+.tag{display:inline-block;background:var(--amber);color:#21160b;border-radius:8px;padding:0 8px;font-size:13px;font-weight:700}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+
+/* การ์ดเพลง: รูปปกซ้าย ชื่อไม่เกิน 2 บรรทัด ชื่อช่องตัวเล็ก */
+.song{display:flex;gap:12px;align-items:center;width:100%;padding:8px;border-radius:14px;background:var(--card2);
+  border:2px solid transparent;color:var(--text);text-align:left;font-weight:400;min-height:70px;white-space:normal}
+.song img,.song .noimg{width:96px;height:54px;border-radius:9px;object-fit:cover;flex:none;background:#000}
+.song .meta{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px}
+.song .t{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.song .c{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.song:hover{border-color:#6b4f38}
+.song.sel{border-color:var(--amber);background:#3b2a1b;box-shadow:0 0 0 3px var(--amber-soft)}
+.song .acts{display:flex;gap:6px;flex:none}.song .acts button{min-height:44px;padding:8px 12px}
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.list>li{display:flex;flex-wrap:wrap;gap:6px}.list>li>.song{flex:1 1 100%}
+.acts-row{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.acts-row button{flex:1 1 auto;min-width:0;padding:8px 10px}
+
+/* ค้นหา: ช่องค้นหาติดขอบบน ผลลัพธ์เลื่อนในกรอบ เห็นครั้งละประมาณ 4–5 เพลง */
+.searchbar{position:sticky;top:0;z-index:4;display:flex;gap:8px;padding:10px 0;background:linear-gradient(var(--bg) 80%,transparent)}
+.searchbar input{flex:1 1 0;min-width:0}
+.results{max-height:clamp(240px,46dvh,384px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;gap:8px;padding:2px;border-radius:14px}
+.group{font-size:13px;color:var(--muted);margin:4px 2px 0;font-weight:600}
+.state{padding:14px;border-radius:12px;background:var(--bg2);color:var(--muted);text-align:center}
+.state.err{color:var(--err)}.state.ok{color:#d9f5dc;background:#1f3d24;border:1px solid #3d7a46;font-weight:700}.state.loading::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;
+  border:2px solid var(--amber);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* แถบเลือกเพลงติดล่างจอ เว้น safe area ของ iPhone */
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#1d150fef;border-top:1px solid var(--line);
+  padding:10px 12px calc(10px + var(--safe));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.selbar .inner{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.selbar .picked{display:flex;gap:10px;align-items:center;min-height:36px}
+.selbar .picked img{width:64px;height:36px;border-radius:6px;object-fit:cover;flex:none;background:#000}
+.selbar .picked .t{flex:1 1 0;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* แถบเครดิต: เห็นตลอด ติดล่างสุด เว้น safe area ไม่บังเนื้อหา (เนื้อหาเว้นที่ด้านล่างไว้ให้) */
+.creditbar{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--amber);color:#21160b;text-align:center;
+  font-size:12px;font-weight:700;letter-spacing:.2px;line-height:24px;padding:0 8px var(--safe)}
+
+/* ข้อความแจ้งผล */
+.toast{position:fixed;left:12px;right:12px;z-index:30;margin:0 auto;max-width:520px;padding:12px 16px;border-radius:14px;
+  font-weight:700;text-align:center;box-shadow:0 8px 28px #000b;bottom:calc(var(--toast-bottom,16px) + var(--safe))}
+.toast.ok{background:#2f6b37;color:#fff}.toast.err{background:#9d2a1f;color:#fff}

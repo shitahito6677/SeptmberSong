@@ -1,94 +1,374 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>แอดมิน — SeptemberSong</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#14121a;color:#f4f1fa}
-[hidden]{display:none!important}#app{display:flex;gap:24px;flex-wrap:wrap}section{flex:1;min-width:300px}
-#box{aspect-ratio:16/9}#player{width:100%;height:100%}
-input,select,button{padding:10px;margin:4px 4px 4px 0;border-radius:8px;border:1px solid #444;font-size:15px}
-button{border:0;background:#ffb703;color:#111;font-weight:700;cursor:pointer}
-#qr{background:#fff;padding:12px;display:inline-block}li{margin:8px 0}#msg{color:#ff8a80;min-height:1.2em}</style></head><body>
-<form id="login" hidden><h1>เข้าสู่ระบบแอดมิน</h1>
-<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="PIN 4 หลัก" required><button>เข้าระบบ</button></form>
-<p id="msg" role="status"></p>
-<div id="app" hidden>
-<section><div id="box"><div id="player"></div></div><h2 id="now">-</h2>
-<button id="start">▶ ใช้เครื่องนี้เล่นเพลง</button><button id="skip">⏭ เพลงถัดไป</button><button id="logout">ออกจากระบบ</button>
-<h3>คิว</h3><form id="addQ"><input id="qLink" placeholder="ลิงก์ YouTube" required><button name="end">ต่อท้าย</button><button name="top">แทรกคิวแรก</button></form><ol id="q"></ol></section>
-<section><h3>เพลย์ลิสต์ (เล่นเมื่อคิวว่าง)</h3>
-<form id="newP"><input id="pName" placeholder="ชื่อเพลย์ลิสต์ใหม่" required><button>สร้าง</button></form>
-<select id="pl"></select><label><input type="checkbox" id="shuffle"> สุ่ม</label><br>
-<button id="use">เลือกเล่น</button><button id="unuse">ปิดเพลย์ลิสต์</button><button id="delP">ลบ</button><p id="active"></p>
-<form id="addP"><input id="pLink" placeholder="ลิงก์ YouTube" required><button>เพิ่มลงเพลย์ลิสต์</button></form><ol id="songs"></ol>
-<h3>QR code สำหรับลูกค้า</h3><input id="qrUrl" size="32"><button id="gen">สร้าง QR</button><button id="dl">ดาวน์โหลด</button><br><div id="qr"></div></section>
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140f0b">
+<title>September — แอดมิน</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+/* โครงหน้า: ตัวเล่นติดบน (อยู่นอกแท็บ จึงไม่รีโหลดเมื่อสลับแท็บ) เนื้อหาเลื่อนตรงกลาง เมนูติดล่าง */
+.shell{display:flex;flex-direction:column;height:100dvh;max-width:720px;margin:0 auto;--toast-bottom:76px}
+.player{flex:none;background:#000}
+#box{width:100%;height:clamp(200px,56.25vw,405px)}#player,#box iframe{display:block;width:100%;height:100%;border:0}
+.nowbar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.nowbar .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nowbar .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.nowbar button{padding:8px 12px}
+#main{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px 16px;-webkit-overflow-scrolling:touch}
+.bottomnav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:#1d150f;border-top:1px solid var(--line);padding-bottom:var(--safe)}
+.bottomnav button{background:none;color:var(--muted);border-radius:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:13px;font-weight:600;padding:6px 2px}
+.bottomnav button .i{font-size:20px;line-height:1.2}.bottomnav button[aria-selected=true]{color:var(--amber);box-shadow:inset 0 3px 0 var(--amber)}
+.bottomnav .badge{font-size:11px;background:var(--amber);color:#21160b;border-radius:9px;padding:0 6px;margin-left:2px}
+/* แถบเลือกเพลงของแอดมินอยู่เหนือเมนูล่าง (ไม่ลอยทับเนื้อหาหรือตัวเล่น) */
+#selbar{position:static;flex:none;padding-bottom:10px}
+#selbar .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#selbar .acts.two{grid-template-columns:repeat(2,1fr)}
+.lbl{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:0 7px;margin-bottom:2px}
+.lbl.guest{background:var(--amber);color:#21160b}.lbl.admin{background:#5b4a8a;color:#efe9ff}.lbl.auto{background:#2f4a3a;color:#cdeedb}
+.list li.auto .song{opacity:.88}
+.admin .results{max-height:clamp(220px,calc(100dvh - 450px),400px)}
+.shell:has(#selbar:not([hidden])) .results{max-height:clamp(200px,calc(100dvh - 560px),400px)}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:4px 10px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.low{border-color:#a8641b;color:#ffd08a}.chip.out{border-color:#a3392b;color:#ffb3a7}
+.meter{height:10px;border-radius:6px;background:#0f0b08;border:1px solid var(--line);overflow:hidden;margin:6px 0 2px}
+.meter>span{display:block;height:100%;background:var(--amber);border-radius:6px}.meter.low>span{background:#e08a2b}.meter.out>span{background:#c0392b}
+.keycard{background:var(--card2);border:2px solid transparent;border-radius:14px;padding:12px}.keycard.on{border-color:var(--amber)}
+.keycard .head{display:flex;gap:8px;align-items:center;justify-content:space-between}.keycard .name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#login{max-width:380px;margin:18vh auto 0;padding:0 16px}
+</style></head><body class="admin">
+<form id="login" class="card" hidden><h1>September</h1><p class="muted">เข้าสู่ระบบแอดมิน</p>
+  <div class="row"><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="PIN 4 หลัก" required autocomplete="current-password"></div>
+  <div class="row"><button class="big grow">เข้าระบบ</button></div></form>
+
+<div id="app" class="shell" hidden>
+  <header class="player">
+    <div id="box"><div id="player"></div></div>
+    <div class="nowbar"><div class="grow"><div id="now" class="t">ยังไม่มีเพลง</div><div id="nowBy" class="muted"></div></div>
+      <button id="start">▶ เริ่มเล่น</button><button id="skip" class="ghost" aria-label="ข้ามเพลง">⏭ ข้าม</button></div>
+  </header>
+
+  <main id="main">
+    <section id="tab-queue" class="tab">
+      <div class="card"><h2>เพิ่มเข้าคิว</h2><div id="qSearch"></div></div>
+      <div class="card"><h2>ลำดับที่จะเล่น</h2><div id="auto" class="muted" style="margin-bottom:8px"></div>
+        <ol id="q" class="list"></ol><div id="qMore" class="state" hidden style="margin-top:8px"></div><div id="qEmpty" class="state">ยังไม่มีเพลงรอเล่น</div></div>
+    </section>
+
+    <section id="tab-search" class="tab" hidden>
+      <div class="row" style="margin:0 0 4px"><span id="keyChip" class="chip">—</span></div>
+      <div id="search"></div>
+      <label class="check muted" style="margin-top:8px">ปุ่ม "ใส่เพลย์ลิสต์" ใส่ลงใน <select id="sTarget" class="grow"></select></label>
+    </section>
+
+    <section id="tab-playlists" class="tab" hidden>
+      <div class="card"><h2>เพิ่มเพลย์ลิสต์จากลิงก์</h2>
+        <form id="lForm"><input id="lLink" placeholder="วางลิงก์เพลย์ลิสต์ (มี list=)" required inputmode="url" autocomplete="off">
+        <div class="row"><button class="grow">ดูเพลง</button></div></form>
+        <div id="lState" class="state" hidden></div>
+        <div id="lPreview" class="stack" hidden style="margin-top:10px">
+          <div><div class="t" id="lTitle" style="font-weight:700"></div><div class="muted" id="lInfo"></div></div>
+          <label class="check"><input type="checkbox" id="lShuffle"> สุ่มลำดับตอนเล่นครั้งนี้</label>
+          <div class="row"><button id="lSave" class="big grow">💾 บันทึก</button><button id="lPlay" class="big ghost grow">▶ เล่นครั้งนี้</button></div>
+          <div class="muted">บันทึก = เก็บถาวร · เล่นครั้งนี้ = เล่นเลยไม่บันทึก</div>
+          <div id="lSongs" class="results"></div>
+        </div></div>
+      <div class="card"><h2>เพลย์ลิสต์ของร้าน</h2>
+        <select id="pl"></select>
+        <label class="check"><input type="checkbox" id="shuffle"> สุ่มลำดับ</label>
+        <div class="row"><button id="use" class="grow">▶ เล่นเพลย์ลิสต์นี้</button><button id="unuse" class="ghost grow">⏹ หยุด</button></div>
+        <div id="pSrc" class="row" hidden></div>
+        <form id="addP" class="row"><input id="pLink" placeholder="ลิงก์วิดีโอ เพิ่มทีละเพลง" required inputmode="url" autocomplete="off"><button>เพิ่ม</button></form>
+        <div id="songs" class="results" style="margin-top:10px"></div><div id="songsEmpty" class="state" hidden>ยังไม่มีเพลงในเพลย์ลิสต์นี้</div>
+        <div class="row"><button id="delP" class="danger">🗑 ลบเพลย์ลิสต์นี้</button></div></div>
+      <div class="card"><h2>สร้างเพลย์ลิสต์ว่าง</h2>
+        <form id="newP" class="row"><input id="pName" placeholder="ชื่อเพลย์ลิสต์" required maxlength="50"><button>สร้าง</button></form></div>
+    </section>
+
+    <section id="tab-settings" class="tab" hidden>
+      <div class="card"><h2>QR code สำหรับลูกค้า</h2>
+        <input id="qrUrl" inputmode="url"><div class="row"><button id="gen" class="ghost grow">สร้าง QR ใหม่</button><button id="dl" class="grow">ดาวน์โหลด</button></div>
+        <div style="margin-top:10px;text-align:center"><div id="qr" style="background:#fff;padding:12px;display:inline-block;border-radius:12px"></div></div></div>
+      <div class="card"><h2>บัญชีค้นหาเพลง</h2>
+        <div class="muted">ใช้ค้นหาเพลงและดึงเพลย์ลิสต์จาก YouTube (การวางลิงก์เพลงไม่ต้องใช้)</div>
+        <div id="kActive" style="font-weight:700;margin-top:6px"></div>
+        <div class="muted" id="kReset"></div>
+        <div class="muted">ตัวเลขเป็นค่าประมาณจากเว็บนี้ ไม่รวมการใช้จากเครื่องหรือแอปอื่น</div>
+        <div id="kQuota" class="warn" hidden style="margin-top:8px"></div>
+        <div id="keys" class="stack" style="margin-top:10px"></div>
+        <div id="kWarn" class="warn" hidden style="margin-top:10px"></div>
+        <form id="addK" style="margin-top:12px"><h2 id="kFormTitle">เพิ่มบัญชี</h2>
+          <label class="muted" for="kName">ชื่อเจ้าของบัญชี</label>
+          <input id="kName" placeholder="เช่น ทัน, พี่ปู" maxlength="30" required autocomplete="off">
+          <label class="muted" for="kKey" style="display:block;margin-top:8px">รหัสเชื่อมต่อจาก Google</label>
+          <input id="kKey" type="password" placeholder="วางรหัสที่คัดลอกจาก Google Cloud" required autocomplete="off" spellcheck="false" autocapitalize="off">
+          <div class="row"><button id="kSave" class="grow">เพิ่มบัญชี</button><button id="kCancel" type="button" class="ghost" hidden>ยกเลิก</button></div></form></div>
+      <div class="card"><button id="logout" class="ghost">ออกจากระบบ</button></div>
+    </section>
+  </main>
+
+  <div id="selbar" class="selbar" hidden><div class="inner">
+    <div class="picked"><img id="pickImg" alt=""><span id="pickTitle" class="t"></span></div>
+    <div id="pickActs" class="acts"><button id="pickQueue" class="big">ต่อท้ายคิว</button><button id="pickTop" class="ghost">แทรกคิวแรก</button><button id="pickList" class="ghost">+เพลย์ลิสต์</button></div>
+  </div></div>
+
+  <nav class="bottomnav" role="tablist">
+    <button data-tab="queue" role="tab"><span class="i">🎶</span><span>คิว<span id="qCount" class="badge" hidden></span></span></button>
+    <button data-tab="search" role="tab"><span class="i">🔎</span>ค้นหา</button>
+    <button data-tab="playlists" role="tab"><span class="i">📚</span>เพลย์ลิสต์</button>
+    <button data-tab="settings" role="tab"><span class="i">⚙️</span>ตั้งค่า</button>
+  </nav>
 </div>
+<div id="toast" class="toast" role="status" hidden></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/search.js"></script>
 <script>
-const $ = i => document.getElementById(i);
-let state = null, player = null, ready = false, started = false, playing = null, busy = false;
+const $ = i => document.getElementById(i), { el, songCard } = SongSearch;
+let state = null, player = null, ready = false, started = false, playing = null, busy = false, tab = 'queue';
 async function api(url, body){
   const r = await fetch(url, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  const d = await r.json();
+  const d = await r.json().catch(() => ({error: 'เซิร์ฟเวอร์ตอบกลับผิดปกติ'}));
   if (r.status === 401 && url !== '/api/login') showLogin();
   if (!r.ok) throw new Error(d.error);
   return d;
 }
-const say = e => $('msg').textContent = e?.message || '';
-async function act(url, body){ try { await api('/api/admin/' + url, body); say(); await load(); return true; } catch (e) { say(e); return false; } }
+let toastTimer;
+function toast(text, ok = true){
+  $('toast').textContent = text; $('toast').className = 'toast ' + (ok ? 'ok' : 'err'); $('toast').hidden = false;
+  // อยู่เหนือเมนูล่างและแถบเลือกเพลง ไม่บังตัวเล่น
+  $('toast').style.setProperty('--toast-bottom', ($('selbar').hidden ? 76 : 190) + 'px');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, ok ? 2500 : 6000);
+}
+// ทำงานแล้วแจ้งผล: สำเร็จขึ้นข้อความยืนยัน ไม่สำเร็จขึ้นสาเหตุ
+async function act(url, body, done){
+  try { const d = await api('/api/admin/' + url, body); if (done) toast(typeof done === 'function' ? done(d) : done); await load(); return d; }
+  catch (e) { toast('❌ ' + e.message, false); await load(); return null; }
+}
+async function busyBtn(b, fn){ if (b.disabled) return; b.disabled = true; try { return await fn(); } finally { b.disabled = false; } }
 function showLogin(){ $('login').hidden = false; $('app').hidden = true; started = false; playing = null; $('start').hidden = false; player?.stopVideo?.(); }
-const btn = (text, fn) => Object.assign(document.createElement('button'), {type:'button', textContent: text, onclick: fn});
-const item = (text, ...buttons) => { const li = document.createElement('li'); li.append(text + ' ', ...buttons); return li; };
+const btn = (text, fn, cls = '') => el('button', {type: 'button', textContent: text, onclick: fn, className: cls});
+const item = (card, ...acts) => el('li', {}, card, acts.length ? el('div', {className: 'acts-row'}, ...acts) : null);
 const selected = () => Number($('pl').value) || null;
+
+// ---------- เมนูล่าง ----------
+const TABS = ['queue', 'search', 'playlists', 'settings'];
+function setTab(name){
+  tab = TABS.includes(name) ? name : 'queue';
+  for (const t of TABS) $('tab-' + t).hidden = t !== tab;
+  for (const b of document.querySelectorAll('.bottomnav button')) b.setAttribute('aria-selected', b.dataset.tab === tab);
+  showPick();
+  $('main').scrollTop = 0;
+  localStorage.setItem('adminTab', tab);
+}
+for (const b of document.querySelectorAll('.bottomnav button')) b.onclick = () => setTab(b.dataset.tab);
+
+// ---------- ตัวเล่น ----------
 function sync(){
   if (!started) return;
   const s = state.current;
-  if (!s && state.queue.length + (state.activePlaylist ? 1 : 0)) next();
+  if (!s && state.queue.length + (state.activePlaylist || state.tempPlay ? 1 : 0)) next();
   if ((s?.id ?? null) === (playing?.id ?? null)) return;
   playing = s; s ? player.loadVideoById(s.videoId) : player.stopVideo();
 }
 async function next(){
   if (busy) return; busy = true;
   try { const d = await api('/api/admin/next', {currentId: state.current?.id ?? null}); state.current = d.current; await load(); }
-  catch (e) { say(e); } finally { busy = false; }
+  catch (e) { toast('❌ ' + e.message, false); } finally { busy = false; }
 }
+
+// ---------- ค้นหา + แถบเลือกเพลง (เมนูคิวและเมนูค้นหามีช่องค้นหาของตัวเอง) ----------
+// ค้นเมื่อกดปุ่มหรือ Enter / วางลิงก์ YouTube ได้ (ไม่ใช้โควตาค้นหา)
+const picks = {queue: null, search: null};
+function showPick(){
+  const s = picks[tab] || null;
+  $('selbar').hidden = !s;
+  $('pickList').hidden = tab !== 'search'; $('pickActs').classList.toggle('two', tab !== 'search');
+  if (s) { $('pickImg').src = s.thumbnail || `https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg`; $('pickTitle').textContent = s.title; }
+}
+const searches = {};
+for (const [name, root] of [['queue', 'qSearch'], ['search', 'search']])
+  searches[name] = SongSearch.mount($(root), { onSelect(s){ picks[name] = s; showPick(); }, onSearched: () => load() });
+// ส่งสำเร็จ: ซ่อนผลค้นหา ล้างช่องค้นหาและเพลงที่เลือก ซ่อนแถบส่ง แสดง "เข้าคิวแล้ว" / ไม่สำเร็จ: คงผลไว้
+async function sendPicked(url, body, message){
+  const s = picks[tab], from = tab;
+  if (!s) return;
+  const d = await act(url, {...body, link: 'https://youtu.be/' + s.videoId}, typeof message === 'function' ? message : () => message);
+  if (d) searches[from].reset(typeof message === 'function' ? message(d) : message);
+}
+$('pickQueue').onclick = e => busyBtn(e.target, () => sendPicked('queue/add', {}, d => `✅ เข้าคิวแล้ว: ${d.song.title}`));
+$('pickTop').onclick = e => busyBtn(e.target, () => sendPicked('queue/add', {top: true}, d => `✅ เข้าคิวแล้ว (คิวแรก): ${d.song.title}`));
+$('pickList').onclick = e => busyBtn(e.target, async () => {
+  if (!Number($('sTarget').value)) return toast('❌ ยังไม่มีเพลย์ลิสต์ สร้างที่เมนูเพลย์ลิสต์ก่อน', false);
+  await sendPicked('playlist/add', {id: Number($('sTarget').value)}, d => `✅ ใส่ "${d.playlist}" แล้ว: ${d.song.title}`);
+});
+
+// ---------- วาดหน้า ----------
+const usageClass = u => !u ? '' : u.remaining === 0 ? 'out' : u.remaining <= 20 ? 'low' : '';
 function render(){
-  const s = state.current; $('now').textContent = s ? `${s.title} — ${s.name}` : 'ยังไม่มีเพลง';
-  $('q').replaceChildren(...state.queue.map(x => item(`${x.title} — ${x.name}`,
-    ...[['ขึ้นแรก','top'],['▲','up'],['▼','down']].map(([t, to]) => btn(t, () => act('queue/move', {id: x.id, to}))),
-    btn('ลบ', () => act('queue/remove', {id: x.id})))));
-  const keep = selected() ?? state.activePlaylist;
-  const options = state.playlists.map(p => new Option(`${p.name} (${p.songs.length})`, p.id));
-  // ไม่วาดตัวเลือกใหม่ระหว่างที่กำลังเลือกอยู่
-  if (document.activeElement !== $('pl')) { $('pl').replaceChildren(...options); if (state.playlists.some(p => p.id === keep)) $('pl').value = keep; }
-  const act_ = state.playlists.find(p => p.id === state.activePlaylist);
-  $('active').textContent = act_ ? `กำลังใช้: ${act_.name}${state.shuffle ? ' (สุ่ม)' : ''}` : 'ยังไม่ได้เลือกเพลย์ลิสต์';
+  const s = state.current;
+  $('now').textContent = s ? s.title : 'ยังไม่มีเพลง';
+  $('nowBy').textContent = s ? state.currentLabel : (started ? 'รอเพลงถัดไป' : 'กด "เริ่มเล่น" บนเครื่องที่ต่อลำโพง');
+  // ลำดับที่จะเล่นจริง: เพลงที่คนขอก่อน แล้วตามด้วยเพลงที่เหลือในเพลย์ลิสต์ (โหมดสุ่มกำหนดลำดับไว้แล้ว)
+  const up = state.upcoming, src = up.source;
+  $('auto').replaceChildren(...(src ? [(src.temp ? '▶ เล่นครั้งนี้: ' : '🔁 เพลย์ลิสต์ที่เปิดอยู่: ') + src.name + (src.shuffle ? ' (สุ่ม)' : '') + ' ',
+    btn('หยุดเพลย์ลิสต์', () => act('playlist/select', {id: null}, '⏹ หยุดเพลย์ลิสต์แล้ว'), 'ghost')] : ['ไม่ได้เปิดเพลย์ลิสต์ คิวหมดแล้วจะหยุด']));
+  $('qCount').textContent = state.queue.length; $('qCount').hidden = !state.queue.length;
+  $('qEmpty').hidden = up.items.length > 0;
+  const kindOf = x => x.kind === 'auto' ? 'auto' : /^แอดมิน/.test(x.label) ? 'admin' : 'guest';
+  $('q').replaceChildren(...up.items.map((x, i) => {
+    const card = songCard({...x, title: `${i + 1}. ${x.title}`}, '');
+    card.querySelector('.meta').prepend(el('span', {className: 'lbl ' + kindOf(x), textContent: x.label}));
+    const li = item(card, ...(x.kind === 'queue' ? [
+      btn('ขึ้นแรก', () => act('queue/move', {id: x.id, to: 'top'}, '✅ ย้ายขึ้นแรกแล้ว'), 'ghost'),
+      btn('▲', () => act('queue/move', {id: x.id, to: 'up'}), 'ghost'), btn('▼', () => act('queue/move', {id: x.id, to: 'down'}), 'ghost'),
+      btn('ลบ', () => act('queue/remove', {id: x.id}, '✅ ลบออกจากคิวแล้ว'), 'danger')] : []));
+    li.className = x.kind;
+    return li;
+  }));
+  $('qMore').hidden = !up.more; $('qMore').textContent = `และอีก ${up.more} เพลงในเพลย์ลิสต์`;
+
+  // ตัวเลือกเพลย์ลิสต์ (ไม่วาดใหม่ระหว่างที่กำลังเลือกอยู่)
+  for (const id of ['pl', 'sTarget']) {
+    if (document.activeElement === $(id)) continue;
+    const keep = Number($(id).value) || state.activePlaylist;
+    $(id).replaceChildren(...state.playlists.map(p => new Option(`${p.name} (${p.songs.length})${p.source ? ' · YouTube' : ''}`, p.id)));
+    if (state.playlists.some(p => p.id === keep)) $(id).value = keep;
+  }
   const p = state.playlists.find(p => p.id === selected());
-  $('songs').replaceChildren(...(p?.songs || []).map(x => item(x.title, btn('ลบ', () => act('playlist/remove', {id: p.id, songId: x.id})))));
+  $('pSrc').hidden = !p?.source;
+  if (p?.source) $('pSrc').replaceChildren(el('span', {className: 'grow muted'}, 'จากลิงก์ ', el('a', {href: p.source.url, target: '_blank', rel: 'noopener', textContent: 'YouTube'}),
+    ` · ซิงก์ ${new Date(p.source.syncedAt).toLocaleString('th-TH', {dateStyle: 'short', timeStyle: 'short'})}`),
+    Object.assign(btn(syncing === p.id ? '⏳ กำลังซิงก์' : '🔄 ซิงก์', () => syncPlaylist(p.id)), {disabled: syncing !== null}));
+  $('songs').replaceChildren(...(p?.songs || []).map(x => item(songCard(x, ''), btn('ลบ', () => act('playlist/remove', {id: p.id, songId: x.id}, '✅ ลบเพลงแล้ว'), 'danger'))));
+  $('songs').hidden = !p?.songs.length; $('songsEmpty').hidden = !p || p.songs.length > 0;
+  $('delP').hidden = !p;
+  renderKeys();
 }
+
+// ---------- เพลย์ลิสต์จากลิงก์: ดูเพลง / บันทึก / เล่นครั้งนี้ ----------
+let preview = null;
+const skipText = d => [[d.unavailable, 'ถูกลบหรือเป็นส่วนตัว'], [d.notEmbeddable, 'ฝังไม่ได้']].filter(([n]) => n > 0).map(([n, t]) => `${t} ${n}`).join(', ');
+const lState = (text, cls = '') => { $('lState').textContent = text; $('lState').className = 'state ' + cls; $('lState').hidden = !text; };
+$('lForm').onsubmit = e => { e.preventDefault(); busyBtn($('lForm').querySelector('button'), async () => {
+  $('lPreview').hidden = true; lState('กำลังโหลดเพลงจากเพลย์ลิสต์…', 'loading');
+  try {
+    const d = preview = await api('/api/admin/link/preview', {link: $('lLink').value});
+    preview.link = $('lLink').value; lState('');
+    $('lTitle').textContent = d.title;
+    $('lInfo').textContent = [d.channelTitle && 'โดย ' + d.channelTitle, `เล่นได้ ${d.videos.length} เพลง`, skipText(d) && 'ข้าม ' + skipText(d),
+      d.savedId && 'บันทึกไว้แล้ว (กดบันทึก = อัปเดตอันเดิม)'].filter(Boolean).join(' · ');
+    $('lSave').textContent = d.savedId ? '💾 บันทึก (อัปเดต)' : '💾 บันทึก';
+    const shown = d.videos.slice(0, 300);
+    $('lSongs').replaceChildren(...shown.map((v, i) => songCard({...v, title: `${i + 1}. ${v.title}`}, [v.channelTitle, v.duration].filter(Boolean).join(' · '))),
+      ...(d.videos.length > shown.length ? [el('div', {className: 'state', textContent: `และอีก ${d.videos.length - shown.length} เพลง`})] : []));
+    $('lPreview').hidden = !d.videos.length;
+    if (!d.videos.length) lState('เพลย์ลิสต์นี้ไม่มีเพลงที่เล่นได้' + (skipText(d) ? ` (ข้าม ${skipText(d)})` : ''), 'err');
+  } catch (err) { lState('❌ ' + err.message, 'err'); await load(); }
+}); };
+$('lSave').onclick = e => busyBtn(e.target, async () => {
+  const d = await act('link/save', {link: preview.link}, d => `✅ ${d.created ? 'บันทึก' : 'อัปเดต'} "${d.name}" แล้ว — ${d.songs} เพลง` + (skipText(d) ? ` (ข้าม ${skipText(d)})` : ''));
+  if (d) { $('pl').value = d.id; preview.savedId = d.id; $('lSave').textContent = '💾 บันทึก (อัปเดต)'; render(); }
+});
+$('lPlay').onclick = e => busyBtn(e.target, () => act('link/play', {link: preview.link, shuffle: $('lShuffle').checked},
+  d => `▶ เล่นครั้งนี้: ${d.name} (${d.songs} เพลง) ไม่ได้บันทึก` + (started ? '' : ' · กด "เริ่มเล่น" เพื่อเริ่ม')));
+let syncing = null; // id เพลย์ลิสต์ที่กำลังซิงก์ (ปุ่มถูกวาดใหม่ทุก 3 วินาที จึงจำไว้ตรงนี้)
+async function syncPlaylist(id){
+  if (syncing !== null) return;
+  syncing = id; render();
+  await act('playlist/sync', {id}, d => `✅ ซิงก์ "${d.name}" แล้ว — ${d.songs} เพลง (ใหม่ ${d.added}, เอาออก ${d.removed})` + (skipText(d) ? ` · ข้าม ${skipText(d)}` : ''));
+  syncing = null; render();
+}
+
+// ---------- YouTube API key + การใช้โควตาค้นหา (หน้าเว็บได้แค่ชื่อและตัวเลข ไม่เคยได้ key) ----------
+const RESULT = {ok: '✅ ใช้ได้', invalid: '❌ รหัสเชื่อมต่อไม่ถูกต้อง', disabled: '❌ ยังไม่ได้เปิดบริการ YouTube ในบัญชี Google', quota: '⚠️ วันนี้ใช้ครบแล้ว',
+  restricted: '❌ รหัสถูกจำกัดสิทธิ์', network: '⚠️ เชื่อมต่อ YouTube ไม่ได้', nokey: '❌ ไม่มีรหัสเชื่อมต่อ', error: '⚠️ ผิดพลาด'};
+const ENV_NAME = 'บัญชีจากการตั้งค่าเซิร์ฟเวอร์';
+const show = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
+let replaceId = null; // กำลังกรอก key ใหม่ให้รายการเดิม
+function editKey(k){
+  replaceId = k ? k.id : null;
+  $('kName').value = k ? k.name : ''; $('kKey').value = '';
+  $('kSave').textContent = k ? `บันทึกรหัสใหม่ของ "${k.name}"` : 'เพิ่มบัญชี'; $('kCancel').hidden = !k;
+  $('kFormTitle').textContent = k ? `ใส่รหัสเชื่อมต่อใหม่ให้ "${k.name}"` : 'เพิ่มบัญชี';
+  if (k) $('kKey').focus();
+}
+$('kCancel').onclick = () => editKey(null);
+// ข้อความโควตาแบบภาษาง่าย (ไม่ชวนให้สลับบัญชี)
+const usageText = u => !u ? '' : u.remaining === 0 ? `วันนี้ค้นหาครบแล้ว ค้นได้อีกครั้งเวลา ${state.youtubeKeys.resetClock} น. ระหว่างนี้วางลิงก์เพลงในช่องค้นหาได้`
+  : `วันนี้ค้นหาได้อีก ${u.remaining} ครั้ง (ใช้ไป ${u.used} จาก ${u.limit})`;
+function keyCard(k, label, isEnv){
+  const u = k.usage, card = el('div', {className: 'keycard' + (k.active ? ' on' : '')},
+    el('div', {className: 'head'}, el('span', {className: 'name', textContent: label}), k.active ? el('span', {className: 'tag', textContent: 'กำลังใช้'}) : null));
+  if (k.needsKey) card.append(el('div', {className: 'warn', textContent: '⚠️ ต้องใส่รหัสเชื่อมต่อใหม่'}));
+  if (u) card.append(el('div', {className: 'meter ' + usageClass(u)}, el('span', {style: `width:${Math.min(100, u.exhausted ? 100 : u.used / u.limit * 100)}%`})),
+    el('div', {className: 'muted', textContent: usageText(u)}));
+  if (k.lastTest) card.append(el('div', {className: 'muted', textContent: 'ตรวจล่าสุด: ' + (RESULT[k.lastTest.result] || k.lastTest.result)}));
+  const acts = [];
+  if (k.needsKey) acts.push(btn('ใส่รหัสใหม่', () => editKey(k)));
+  else {
+    if (!k.active) acts.push(btn('เลือกบัญชีนี้', () => act('keys/select', {id: isEnv ? null : k.id}, `✅ ใช้บัญชี ${label} แล้ว`)));
+    acts.push(btn('ตรวจว่าใช้ได้', e => busyBtn(e.target, async () => {
+      try { const r = await api('/api/admin/keys/test', {id: isEnv ? null : k.id}); toast(`${label}: ${RESULT[r.result] || r.result}` + (r.result === 'ok' ? '' : ' — ' + r.message), r.result === 'ok'); }
+      catch (err) { toast('❌ ' + err.message, false); }
+      await load();
+    }), 'ghost'));
+  }
+  if (!isEnv) {
+    acts.push(btn('แก้ชื่อ', () => { const name = prompt('ชื่อเจ้าของบัญชี', k.name); if (name !== null) act('keys/rename', {id: k.id, name}, '✅ แก้ชื่อแล้ว'); }, 'ghost'));
+    acts.push(btn('ลบ', () => { if (confirm(`ลบบัญชี "${k.name}"?\nลบแล้วต้องเพิ่มใหม่ (จำนวนที่ค้นไปแล้ววันนี้ยังจำไว้)`)) act('keys/delete', {id: k.id}, '✅ ลบบัญชีแล้ว'); }, 'danger'));
+  }
+  card.append(el('div', {className: 'acts-row', style: 'margin-top:8px'}, ...acts));
+  return card;
+}
+function renderKeys(){
+  const kv = state.youtubeKeys, active = kv.keys.find(k => k.active), src = active || (kv.env.set ? kv.env : null);
+  const name = active ? active.name : kv.env.set ? ENV_NAME : null;
+  $('kActive').textContent = name ? `กำลังใช้บัญชี: ${name}` : 'ยังไม่มีบัญชีค้นหาเพลง — ค้นหาและดึงเพลย์ลิสต์ไม่ได้ แต่วางลิงก์เพลงได้ตามปกติ';
+  $('kReset').textContent = `ได้โควตาใหม่เวลา ${kv.resetClock} น. (เวลาไทย)`;
+  // ชิปในหน้าค้นหา: บัญชีที่ใช้อยู่ + จำนวนที่ค้นได้อีก
+  const u = src?.usage;
+  $('keyChip').textContent = name ? `🔎 ${name} · ${u ? (u.remaining === 0 ? `ค้นครบแล้ว ได้อีกครั้ง ${kv.resetClock} น.` : `วันนี้ค้นได้อีก ${u.remaining} ครั้ง`) : 'ต้องใส่รหัสใหม่'}` : '🔎 ยังไม่มีบัญชีค้นหาเพลง';
+  $('keyChip').className = 'chip ' + usageClass(u);
+  show('kQuota', [src?.needsKey && `⚠️ บัญชี "${active.name}" ต้องใส่รหัสเชื่อมต่อใหม่ก่อนใช้งาน`,
+    u?.remaining === 0 && `⚠️ วันนี้ค้นหาครบแล้ว ค้นได้อีกครั้งเวลา ${kv.resetClock} น. ระหว่างนี้วางลิงก์เพลงในช่องค้นหาได้`].filter(Boolean).join('\n'));
+  $('keys').replaceChildren(...(kv.env.set ? [keyCard(kv.env, ENV_NAME, true)] : []), ...kv.keys.map(k => keyCard(k, k.name, false)));
+  // ไม่รับรหัสผ่าน HTTP ธรรมดาจากเครื่องอื่น (รหัสจะวิ่งในเครือข่ายแบบไม่เข้ารหัส)
+  const why = window.isSecureContext ? '' : 'เพิ่มบัญชีได้เฉพาะตอนเปิดหน้านี้บนเครื่องที่รันเซิร์ฟเวอร์ (localhost) หรือผ่าน HTTPS';
+  show('kWarn', why);
+  for (const x of $('addK').elements) x.disabled = !!why;
+}
+$('addK').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/admin/keys/add', {name: $('kName').value, key: $('kKey').value, replaceId}); toast('✅ บันทึกบัญชีแล้ว'); editKey(null); await load(); }
+  catch (err) { toast('❌ ' + err.message, false); }
+};
+
+// ---------- QR ----------
 function drawQR(){
-  if (!window.QRCode) return say(new Error('โหลดตัวสร้าง QR ไม่ได้ เช็กอินเทอร์เน็ตแล้วรีเฟรช'));
-  $('qr').replaceChildren(); new QRCode($('qr'), {text: $('qrUrl').value, width: 240, height: 240});
+  if (!window.QRCode) return toast('❌ โหลดตัวสร้าง QR ไม่ได้ เช็กอินเทอร์เน็ตแล้วรีเฟรช', false);
+  $('qr').replaceChildren(); new QRCode($('qr'), {text: $('qrUrl').value, width: 220, height: 220});
 }
+$('gen').onclick = () => { drawQR(); toast('✅ สร้าง QR แล้ว'); };
+$('dl').onclick = () => { const c = $('qr').querySelector('canvas'); if (c) { Object.assign(document.createElement('a'), {href: c.toDataURL('image/png'), download: 'song-qr.png'}).click(); toast('✅ ดาวน์โหลด QR แล้ว'); } };
+
 async function load(){
   try { state = await api('/api/admin/state'); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  if (!$('qrUrl').value) { $('qrUrl').value = ['localhost','127.0.0.1'].includes(location.hostname) ? state.guestUrl : location.origin + '/'; drawQR(); }
+  // QR: บน Render ใช้ที่อยู่เว็บจริงจากเซิร์ฟเวอร์ (RENDER_EXTERNAL_URL) / ในเครื่องที่เปิดผ่าน localhost ใช้ที่อยู่ในวง Wi-Fi
+  if (!$('qrUrl').value) { $('qrUrl').value = state.publicUrl || ['localhost','127.0.0.1'].includes(location.hostname) ? state.guestUrl : location.origin + '/'; drawQR(); }
   render(); sync();
 }
-$('login').onsubmit = async e => { e.preventDefault(); try { await api('/api/login', {pin: $('pin').value}); $('pin').value = ''; say(); load(); } catch (err) { say(err); } };
+$('login').onsubmit = async e => { e.preventDefault(); try { await api('/api/login', {pin: $('pin').value}); $('pin').value = ''; load(); } catch (err) { toast('❌ ' + err.message, false); } };
 $('logout').onclick = async () => { await api('/api/logout', {}); showLogin(); };
-$('start').onclick = () => { if (!ready) return say(new Error('ตัวเล่น YouTube ยังโหลดไม่เสร็จ')); started = true; playing = null; $('start').hidden = true; sync(); };
+$('start').onclick = () => { if (!ready) return toast('❌ ตัวเล่น YouTube ยังโหลดไม่เสร็จ รอสักครู่', false); started = true; playing = null; $('start').hidden = true; toast('▶ เครื่องนี้เป็นเครื่องเล่นเพลงแล้ว'); sync(); };
 $('skip').onclick = next;
-$('addQ').onsubmit = async e => { e.preventDefault(); if (await act('queue/add', {link: $('qLink').value, top: e.submitter?.name === 'top'})) $('qLink').value = ''; };
-$('newP').onsubmit = async e => { e.preventDefault(); try { const d = await api('/api/admin/playlist/create', {name: $('pName').value}); $('pName').value = ''; await load(); $('pl').value = d.playlist.id; render(); say(); } catch (err) { say(err); } };
-$('addP').onsubmit = async e => { e.preventDefault(); if (await act('playlist/add', {id: selected(), link: $('pLink').value})) $('pLink').value = ''; };
+$('newP').onsubmit = async e => { e.preventDefault(); const d = await act('playlist/create', {name: $('pName').value}, '✅ สร้างเพลย์ลิสต์แล้ว'); if (d) { $('pName').value = ''; $('pl').value = d.playlist.id; render(); } };
+$('addP').onsubmit = async e => { e.preventDefault(); if (!selected()) return toast('❌ เลือกหรือสร้างเพลย์ลิสต์ก่อน', false);
+  if (await act('playlist/add', {id: selected(), link: $('pLink').value}, d => `✅ เพิ่ม "${d.song.title}" แล้ว`)) $('pLink').value = ''; };
 $('pl').onchange = () => { $('pl').blur(); render(); };
-$('use').onclick = () => act('playlist/select', {id: selected(), shuffle: $('shuffle').checked});
-$('unuse').onclick = () => act('playlist/select', {id: null});
-$('delP').onclick = () => { if (selected() && confirm('ลบเพลย์ลิสต์นี้?')) act('playlist/delete', {id: selected()}); };
-$('gen').onclick = drawQR;
-$('dl').onclick = () => { const c = $('qr').querySelector('canvas'); if (c) Object.assign(document.createElement('a'), {href: c.toDataURL('image/png'), download: 'song-qr.png'}).click(); };
-window.onYouTubeIframeAPIReady = () => { player = new YT.Player('player', { playerVars: {playsinline: 1},
+$('use').onclick = () => selected() ? act('playlist/select', {id: selected(), shuffle: $('shuffle').checked}, '✅ คิวว่างจะเล่นเพลย์ลิสต์นี้') : toast('❌ ยังไม่มีเพลย์ลิสต์', false);
+$('unuse').onclick = () => act('playlist/select', {id: null}, '⏹ หยุดเล่นอัตโนมัติแล้ว');
+$('delP').onclick = () => { const p = state.playlists.find(p => p.id === selected()); if (p && confirm(`ลบเพลย์ลิสต์ "${p.name}"?`)) act('playlist/delete', {id: p.id}, '✅ ลบเพลย์ลิสต์แล้ว'); };
+window.onYouTubeIframeAPIReady = () => { player = new YT.Player('player', { width: '100%', height: '100%', playerVars: {playsinline: 1},
   events: { onReady: () => ready = true,
     onStateChange: e => { if (started && e.data === YT.PlayerState.ENDED) next(); },
     onError: () => { const id = playing?.id; setTimeout(() => { if (started && state.current?.id === id) next(); }, 2000); } } }); };
+setTab(location.hash.slice(1) || localStorage.getItem('adminTab'));
 load(); setInterval(load, 3000);
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>

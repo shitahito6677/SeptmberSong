@@ -1,26 +1,89 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ขอเพลง — SeptemberSong</title>
-<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#14121a;color:#f4f1fa}
-input,button{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #444;font-size:16px}
-button{background:#ffb703;color:#111;font-weight:700;border:0}li{margin:8px 0}</style></head><body>
-<h1>🎵 ขอเพลง</h1>
-<form id="f"><input id="name" placeholder="ชื่อ หรือเลขโต๊ะ" maxlength="30">
-<input id="link" placeholder="วางลิงก์ YouTube ที่นี่" required><button>ส่งเข้าคิว</button></form>
-<p id="msg" role="status"></p><h3>กำลังเล่น</h3><p id="now">-</p><h3>คิวถัดไป</h3><ol id="q"></ol>
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140f0b">
+<title>September — ขอเพลง</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+/* ความสูงแถบล่าง: เครดิต 24px (+ safe area) และแถบส่งเพลงเมื่อเลือกเพลงแล้ว */
+body{--credit-h:24px;--selbar-h:0px;--toast-bottom:calc(var(--credit-h) + var(--selbar-h) + 12px)}
+body.picking{--selbar-h:124px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 12px calc(var(--credit-h) + var(--selbar-h) + 24px + var(--safe))}
+.selbar{bottom:calc(var(--credit-h) + var(--safe));padding-bottom:10px}
+.hero{display:flex;align-items:center;gap:12px;margin:4px 2px 14px}
+.hero .logo{width:44px;height:44px;border-radius:14px;background:var(--amber);color:#21160b;display:grid;place-items:center;font-size:24px;flex:none}
+.hero h1{letter-spacing:.5px}.hero p{margin:0;color:var(--muted);font-size:14px}
+label.lbl{display:block;font-weight:600;margin-bottom:6px}
+</style></head><body>
+<main class="wrap">
+  <header class="hero"><div class="logo">🎵</div><div><h1>September</h1><p>ขอเพลงได้เลย ค้นหาชื่อเพลงหรือวางลิงก์ YouTube</p></div></header>
+
+  <section class="card"><div class="muted">กำลังเล่น</div><div id="now" class="stack"><div class="state loading">กำลังเชื่อมต่อ…</div></div></section>
+
+  <section class="card"><label class="lbl" for="name">ชื่อหรือเลขโต๊ะ (ไม่ใส่ก็ได้ครับ)</label>
+    <input id="name" placeholder="เช่น โต๊ะ 5" maxlength="30" autocomplete="nickname"></section>
+
+  <section class="card"><h2>ค้นหาเพลง</h2><div id="search"></div></section>
+
+  <section class="card"><h2>คิวถัดไป <span id="qCount" class="tag" hidden></span></h2>
+    <ol id="q" class="list"></ol><div id="qState" class="state loading">กำลังโหลดคิว…</div></section>
+</main>
+
+<!-- แถบส่งเพลง: แสดงเมื่อเลือกเพลงแล้ว อยู่เหนือแถบเครดิต -->
+<div id="selbar" class="selbar" hidden><div class="inner">
+  <div class="picked"><img id="pickImg" alt=""><span id="pickTitle" class="t"></span></div>
+  <button id="send" class="big">ส่งเข้าคิว</button>
+</div></div>
+<div class="creditbar">Develop by ธันวา</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/search.js"></script>
 <script>
-const $ = i => document.getElementById(i), label = s => `${s.title} — ${s.name}`;
-async function load(){
-  try { const d = await (await fetch('/api/state')).json();
-    $('now').textContent = d.current ? label(d.current) : 'ยังไม่มีเพลง';
-    $('q').replaceChildren(...d.queue.map(s => Object.assign(document.createElement('li'), {textContent: label(s)})));
-  } catch {}
+const $ = i => document.getElementById(i), { el, songCard, post } = SongSearch;
+let picked = null, sending = false, toastTimer;
+function toast(text, ok = true){
+  $('toast').textContent = text; $('toast').className = 'toast ' + (ok ? 'ok' : 'err'); $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, ok ? 2500 : 5000);
 }
-$('f').onsubmit = async e => {
-  e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
-  try { const r = await fetch('/api/request', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: $('name').value, link: $('link').value})});
-    const d = await r.json(); $('msg').textContent = r.ok ? '✅ เข้าคิวแล้ว: ' + d.song.title : '❌ ' + d.error; if (r.ok) $('link').value = ''; load();
-  } catch { $('msg').textContent = '❌ ส่งไม่สำเร็จ เช็ก Wi-Fi'; }
-  b.disabled = false;
+// จำชื่อไว้ในเครื่อง (ไม่ใส่ก็ส่งได้)
+$('name').value = localStorage.getItem('guestName') || '';
+$('name').oninput = () => localStorage.setItem('guestName', $('name').value);
+
+const search = SongSearch.mount($('search'), {
+  onSelect(s){
+    picked = s;
+    $('selbar').hidden = !s; document.body.classList.toggle('picking', !!s);
+    if (s) { $('pickImg').src = s.thumbnail || `https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg`; $('pickTitle').textContent = s.title; }
+  },
+  // ค้นหาครบโควตา: ข้อความขึ้นในช่องค้นหาแล้ว ให้วางลิงก์ในช่องเดิมได้เลย
+  onQuota(){ search.focus(); },
+});
+
+$('send').onclick = async () => {
+  if (!picked || sending) return; // กันกดรัว
+  sending = true; $('send').disabled = true;
+  const title = picked.title;
+  try {
+    const d = await post('/api/request', {name: $('name').value, link: 'https://youtu.be/' + picked.videoId});
+    // สำเร็จ: ซ่อนผลค้นหา ล้างช่องค้นหาและเพลงที่เลือก ซ่อนแถบส่ง
+    search.reset('✅ เข้าคิวแล้ว: ' + (d.song.title || title));
+    toast('✅ เข้าคิวแล้ว: ' + (d.song.title || title));
+    load();
+  } catch (e) { toast('❌ ' + e.message, false); } // ไม่สำเร็จ: คงผลค้นหาไว้ให้ลองใหม่
+  finally { sending = false; $('send').disabled = false; }
 };
+
+const fromShop = s => s.by === 'playlist' || s.name === 'เพลย์ลิสต์' || s.name === 'เล่นครั้งนี้';
+const byLine = s => fromShop(s) ? 'เพลงของร้าน' : s.name && s.name !== 'ลูกค้า' && s.name !== 'แอดมิน' ? 'ขอโดย ' + s.name : 'มีคนขอ';
+async function load(){
+  try {
+    const d = await (await fetch('/api/state')).json();
+    $('now').replaceChildren(d.current ? songCard(d.current, byLine(d.current)) : el('div', {className: 'state', textContent: 'ยังไม่มีเพลงที่กำลังเล่น'}));
+    $('q').replaceChildren(...d.queue.map((s, i) => el('li', {}, songCard({...s, title: `${i + 1}. ${s.title}`}, byLine(s)))));
+    $('qCount').textContent = d.queue.length; $('qCount').hidden = !d.queue.length;
+    $('qState').className = 'state'; $('qState').textContent = 'ยังไม่มีเพลงในคิว เป็นคนแรกเลย!'; $('qState').hidden = d.queue.length > 0;
+  } catch {
+    $('qState').className = 'state err'; $('qState').textContent = 'กำลังเชื่อมต่อใหม่… เช็ก Wi-Fi'; $('qState').hidden = false;
+  }
+}
 load(); setInterval(load, 3000);
 </script></body></html>

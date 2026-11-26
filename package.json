@@ -1,6 +1,18 @@
 {
   "name": "september-song",
   "private": true,
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "node server.js", "test": "node --test test/app.test.js" }
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/app.test.js test/youtube.test.js test/keys.test.js test/search.test.js test/queue.test.js test/storage.test.js test/appstate.test.js",
+    "migrate-db": "node scripts/migrate-to-db.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.14"
+  }
 }
