@@ -371,6 +371,12 @@ function createApp({
         if (url === '/admin') return page(res, 'admin.html');
         if (Object.hasOwn(assets, url)) return page(res, ...assets[url]);
         if (url === '/menu/admin') return page(res, 'menu-admin.html');
+        // หน้าคิดบิลแบบซ่อน: ไม่มีลิงก์จากที่ไหน ไม่อยู่ใน robots.txt ต้องเข้าสู่ระบบแอดมิน
+        if (url === '/cal' || url === '/cal/') return menu.calPage(res, admin);
+        if (url === '/api/cal/state') {
+          if (!admin) return send(res, 401, { error: 'กรุณาเข้าสู่ระบบ' }, menu.HIDDEN);
+          return send(res, 200, await menu.handleCal(url, {}), menu.HIDDEN);
+        }
         if (await menu.handleGet(req, res, url, send)) return;
         if (url === '/api/menu/admin/state') return send(res, 200, admin ? await menu.adminState(req) : fail(401, 'กรุณาเข้าสู่ระบบ'));
         if (url === '/api/state') return send(res, 200, { current: db.current, queue: db.queue });
@@ -393,6 +399,10 @@ function createApp({
         if (!admin) fail(401, 'กรุณาเข้าสู่ระบบ');
         const b = await readBody(req, url === '/api/menu/admin/image' ? 800_000 : 200_000);
         return send(res, 200, await menu.handleAdminPost(url, b));
+      }
+      if (url.startsWith('/api/cal/')) {
+        if (!admin) return send(res, 401, { error: 'กรุณาเข้าสู่ระบบ' }, menu.HIDDEN);
+        return send(res, 200, await menu.handleCal(url, await readBody(req, 64_000)), menu.HIDDEN);
       }
       const body = await readBody(req);
       if (url === '/api/login') {

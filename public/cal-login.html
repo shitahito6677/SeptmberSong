@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#17100b">
+<title>September</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<main class="login">
+  <form id="f" class="login-box frame">
+    <h1>ใส่ PIN แอดมิน</h1>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN แอดมิน" maxlength="12" autofocus>
+    <button class="btn primary big" type="submit">เข้าสู่ระบบ</button>
+    <p class="msg" id="msg" role="alert"></p>
+  </form>
+</main>
+<script>
+document.getElementById('f').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var msg = document.getElementById('msg'), pin = document.getElementById('pin');
+  msg.textContent = '';
+  fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin.value }) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (x) { if (x.ok) location.reload(); else { msg.textContent = x.d.error || 'เข้าสู่ระบบไม่ได้ ลองใหม่อีกครั้งนะครับ'; pin.select(); } })
+    .catch(function () { msg.textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้งนะครับ'; });
+});
+</script>
+</body>
+</html>

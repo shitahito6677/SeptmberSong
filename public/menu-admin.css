@@ -71,6 +71,7 @@ main{max-width:720px;margin:0 auto;padding:0 12px}
 .badge.out{border-color:var(--brick-ink);color:var(--brick-ink)}
 .badge.rec{border-color:var(--gold);color:var(--gold)}
 .badge.edit{border-color:var(--text-dim);color:var(--text-dim)}
+.badge.kind{border-color:var(--ok);color:var(--ok)}
 .ri-edit{flex:none;margin-left:8px;padding:6px 10px;border:1px solid var(--line);font-size:14px;color:var(--text-dim)}
 .ri-quick{display:flex;align-items:flex-end;flex-wrap:wrap;margin-top:8px}
 .ri-quick>*{margin:4px 6px 0 0}

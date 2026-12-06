@@ -182,6 +182,8 @@ function badges(it) {
     it.price === null && el('span', { class: 'badge warn', text: 'ยังไม่ใส่ราคา' }),
     it.sold_out && el('span', { class: 'badge out', text: 'หมด' }),
     it.recommended && el('span', { class: 'badge rec', text: 'แนะนำ' }),
+    it.kind === 'beer' && el('span', { class: 'badge kind', text: `เบียร์ ${it.bottles} ขวด` }),
+    it.kind === 'ice' && el('span', { class: 'badge kind', text: 'น้ำแข็ง' }),
     pending.items[it.id] && el('span', { class: 'badge edit', text: 'ยังไม่บันทึก' }),
   ].filter(Boolean);
 }
@@ -229,6 +231,22 @@ function itemRow(it, sec, pos) {
 }
 function findItem(id) { for (const c of data.categories) for (const s of c.sections) for (const it of s.items) if (it.id === id) return it; return null; }
 function field(label, input) { return el('label', {}, label, input); }
+// ชนิดเมนู (ใช้ในหน้าคิดบิล): เบียร์นับขวดเพื่อสิทธิ์น้ำแข็งฟรี น้ำแข็งคือถังที่หักส่วนลดได้
+const KIND_LABELS = [['normal', 'ปกติ (อาหาร/เครื่องดื่มทั่วไป)'], ['beer', 'เบียร์'], ['ice', 'น้ำแข็ง (ถัง)']];
+const BOTTLES_HINT = 'จำนวนขวดต่อ 1 รายการ (เบียร์เดี่ยว 1, แพ็ก 4 ขวด ใส่ 4)';
+function kindFields(kindNow, bottlesNow, onKind, onBottles) {
+  const kind = el('select', {}, ...KIND_LABELS.map(([v, t]) => el('option', { value: v, selected: kindNow === v, text: t })));
+  const bottles = el('input', { type: 'text', inputMode: 'numeric', maxLength: 2, value: String(bottlesNow >= 1 ? bottlesNow : 1) });
+  const box = field(BOTTLES_HINT, bottles);
+  box.hidden = kindNow !== 'beer';
+  kind.addEventListener('change', () => { box.hidden = kind.value !== 'beer'; onKind && onKind(kind.value, Number(bottles.value) || 1); });
+  bottles.addEventListener('input', () => {
+    const ok = /^\d{1,2}$/.test(bottles.value) && Number(bottles.value) >= 1 && Number(bottles.value) <= 48;
+    bottles.classList.toggle('bad', !ok);
+    if (ok && onBottles) onBottles(Number(bottles.value));
+  });
+  return { kind, bottles, box, value: () => ({ kind: kind.value, bottles: kind.value === 'beer' ? Number(bottles.value) : 0 }) };
+}
 function textInput(it, orig, key, max, refresh, opts = {}) {
   const tag = opts.area ? 'textarea' : 'input';
   const i = el(tag, { maxLength: max, value: it[key] || '', ...(opts.area ? {} : { type: 'text' }), ...(opts.attrs || {}) });
@@ -240,6 +258,13 @@ function itemForm(it, sec, orig, refresh) {
   const secSel = el('select', {}, ...data.categories.flatMap(c => c.sections.map(s => el('option', { value: String(s.id), selected: s.id === (it.section_id || sec.id), text: c.name + ' › ' + secTitle(s) }))));
   secSel.addEventListener('change', () => { setPending('items', it.id, 'section_id', Number(secSel.value), sec.id); refresh(); });
   const rec = el('input', { type: 'checkbox', checked: !!it.recommended });
+  const kf = kindFields(it.kind || 'normal', it.bottles,
+    (k, b) => {
+      setPending('items', it.id, 'kind', k, orig.kind || 'normal');
+      setPending('items', it.id, 'bottles', k === 'beer' ? b : (orig.kind === 'beer' ? 0 : orig.bottles), orig.bottles);
+      refresh();
+    },
+    b => { setPending('items', it.id, 'bottles', b, orig.bottles); refresh(); });
   rec.addEventListener('change', () => { setPending('items', it.id, 'recommended', rec.checked, orig.recommended); refresh(); });
   return el('div', { class: 'form' },
     el('div', { class: 'two' },
@@ -248,6 +273,7 @@ function itemForm(it, sec, orig, refresh) {
     field('ชื่ออังกฤษ', textInput(it, orig, 'name_en', lim.name_en, refresh)),
     field('คำอธิบาย (ไม่บังคับ)', textInput(it, orig, 'description_th', lim.description_th, refresh, { area: true })),
     el('label', { class: 'check' }, rec, 'เมนูแนะนำ (มีตราแนะนำในหน้าเมนู)'),
+    field('ชนิด (ใช้ในหน้าคิดบิล)', kf.kind), kf.box,
     field('อยู่ในหัวข้อ', secSel),
     photoBox(orig),
     el('div', { class: 'form-foot' },
@@ -275,6 +301,7 @@ function newItemForm(sec) {
     description_th: el('textarea', { maxLength: lim.description_th }),
     price: el('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: 'เว้นว่างถ้ายังไม่รู้ราคา' }),
     recommended: el('input', { type: 'checkbox' }),
+    kind: kindFields('normal', 1),
   };
   const msg = el('p', { class: 'msg', role: 'alert' });
   const save = el('button', { type: 'submit', class: 'btn primary' }, 'เพิ่มเมนูนี้');
@@ -286,7 +313,7 @@ function newItemForm(sec) {
     save.disabled = true;
     try {
       const r = await api('/api/menu/admin/item/create', { section_id: sec.id, no: f.no.value, name_th: f.name_th.value, name_en: f.name_en.value,
-        description_th: f.description_th.value, price: p === '' ? null : Number(p), recommended: f.recommended.checked });
+        description_th: f.description_th.value, price: p === '' ? null : Number(p), recommended: f.recommended.checked, ...f.kind.value() });
       view.adding = null; view.open = r.id;
       toast('เพิ่มเมนูแล้วครับ'); await load();
     } catch (err) { msg.textContent = err.message; save.disabled = false; }
@@ -297,6 +324,7 @@ function newItemForm(sec) {
     field('คำอธิบาย (ไม่บังคับ)', f.description_th),
     field('ราคา', f.price),
     el('label', { class: 'check' }, f.recommended, 'เมนูแนะนำ'),
+    field('ชนิด (ใช้ในหน้าคิดบิล)', f.kind.kind), f.kind.box,
     msg,
     el('div', { class: 'form-foot' },
       el('button', { type: 'button', class: 'btn ghost', onclick: () => { view.adding = null; renderItems(); } }, 'ยกเลิก'),

@@ -13,10 +13,15 @@ const { ensureTables } = require('./keystorage');
 const COLS = {
   categories: ['id', 'name', 'sort'],
   sections: ['id', 'category_id', 'title_en', 'title_th', 'sort'],
-  items: ['id', 'section_id', 'no', 'name_th', 'name_en', 'description_th', 'price', 'recommended', 'sold_out', 'sort', 'image_id'],
+  items: ['id', 'section_id', 'no', 'name_th', 'name_en', 'description_th', 'price', 'recommended', 'sold_out', 'sort', 'image_id', 'kind', 'bottles'],
 };
 const TABLE = { categories: 'september_menu_categories', sections: 'september_menu_sections', items: 'september_menu_items' };
 
+// คอลัมน์ที่เพิ่มทีหลัง: ตารางที่สร้างไว้ก่อน (เช่น บน Neon) ได้คอลัมน์ใหม่เองตอนเริ่มระบบ ข้อมูลเดิมไม่เปลี่ยน
+const ADDED = [
+  ['september_menu_items', 'kind', `text not null default 'normal'`],   // normal | beer | ice (ใช้ในหน้าคิดบิล)
+  ['september_menu_items', 'bottles', 'integer not null default 0'],     // จำนวนขวดต่อ 1 รายการ (เบียร์)
+];
 // ลำดับสำคัญ: ตารางแม่ก่อนตารางลูก
 const DDL = {
   september_menu_categories: `
@@ -45,7 +50,9 @@ create table september_menu_items (
   recommended boolean not null default false,
   sold_out boolean not null default false,
   sort integer not null default 0,
-  image_id text
+  image_id text,
+  kind text not null default 'normal',
+  bottles integer not null default 0
 )`,
   // รูปเก็บเป็น base64 (ข้อความ) ใช้ได้เหมือนกันทั้ง Postgres จริงและตัวจำลองในเทสต์
   september_menu_images: `
@@ -106,6 +113,10 @@ function createMenuPgStorage(pool, { ownsPool = false } = {}) {
       const exists = await pool.query(`select 1 from ${table} limit 1`).then(() => true, () => false);
       if (!exists) await pool.query(ddl);
     }
+    for (const [table, col, type] of ADDED) {
+      const has = await pool.query(`select ${col} from ${table} limit 1`).then(() => true, () => false);
+      if (!has) await pool.query(`alter table ${table} add column ${col} ${type}`);
+    }
   }
   return {
     kind: 'postgres',
@@ -115,7 +126,7 @@ function createMenuPgStorage(pool, { ownsPool = false } = {}) {
       const doc = { meta: typeof meta === 'string' ? JSON.parse(meta) : meta || null };
       for (const k of Object.keys(COLS))
         doc[k] = (await pool.query(`select ${COLS[k].join(', ')} from ${TABLE[k]} order by sort, id`)).rows
-          .map(r => ({ ...r, ...(k === 'items' && { price: r.price === null ? null : Number(r.price) }) }));
+          .map(r => ({ ...r, ...(k === 'items' && { price: r.price === null ? null : Number(r.price), bottles: Number(r.bottles) || 0 }) }));
       if (!doc.meta && !doc.categories.length) return null; // ยังไม่เคยมีเมนู
       const maxId = Math.max(0, ...['categories', 'sections', 'items'].flatMap(k => doc[k].map(r => r.id)));
       doc.meta = { songButton: false, ...doc.meta, nextId: Math.max(doc.meta?.nextId || 1, maxId + 1) };
