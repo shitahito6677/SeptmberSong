@@ -1,0 +1,110 @@
+/* หน้าเมนูลูกค้า /menu (มือถือ 360–430px) */
+html.big{font-size:118.75%}
+body{padding-bottom:calc(96px + var(--safe-b))}
+
+/* ส่วนหัว */
+.mast{display:flex;align-items:center;padding:18px 18px 12px;max-width:640px;margin:0 auto}
+.tape{flex:none;width:54px;height:36px;margin-right:14px;fill:none;stroke:var(--gold);stroke-width:1.6;transform:rotate(-4deg)}
+.mast>div{min-width:0}
+.brand{margin:0;font-family:var(--f-head);font-weight:400;font-size:2rem;font-size:min(2rem,10.5vw);line-height:1.25;color:var(--gold);letter-spacing:.02em}
+.loc{margin:0;font-size:.875rem;color:var(--text-dim);line-height:1.55}
+
+/* แถบหมวด: ติดบน เลื่อนแนวนอน แท็บรูปตั๋ว */
+.bar{position:-webkit-sticky;position:sticky;top:0;z-index:20;display:flex;align-items:center;background:var(--bg);
+  padding:8px 0 8px 8px;border-bottom:1px solid var(--line);box-shadow:0 3px 0 -1px var(--bg),0 4px 0 -1px var(--line)}
+.tabs-wrap{position:relative;flex:1;min-width:0}
+.tabs-wrap::before,.tabs-wrap::after{content:"";position:absolute;top:0;bottom:0;width:26px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:1}
+.tabs-wrap::before{left:0;background:linear-gradient(90deg,var(--bg),rgba(23,16,11,0))}
+.tabs-wrap::after{right:0;background:linear-gradient(270deg,var(--bg),rgba(23,16,11,0))}
+.tabs-wrap.l::before,.tabs-wrap.r::after{opacity:1}
+.tabs{display:flex;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 4px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;scroll-snap-align:center;min-height:48px;margin-right:8px;padding:0 20px;border:1px solid var(--line);background:var(--surface);
+  font-family:var(--f-head);font-size:1rem;line-height:1.55;color:var(--text);
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
+  mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
+  transition:background-color .15s,color .15s}
+.tab[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.fs{flex:none;width:52px;min-height:48px;margin:0 8px 0 4px;border:1px solid var(--gold);background:transparent;color:var(--gold);
+  font-family:var(--f-head);font-size:1.0625rem;line-height:1}
+.fs span{font-size:.8125rem;vertical-align:super}
+.fs[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+
+/* ค้นหา */
+.find{display:flex;align-items:center;max-width:640px;margin:12px auto 4px;padding:0 12px}
+.find-box{flex:1;min-width:0;display:flex;align-items:center;min-height:48px;padding:0 12px;background:var(--surface);border:1px solid var(--line)}
+.find-box:focus-within{border-color:var(--gold)}
+.find-box svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--text-dim);stroke-width:1.5;stroke-linecap:round;margin-right:8px}
+.find-box input{flex:1;min-width:0;min-height:48px;border:0;background:transparent;font-size:1rem;outline:0;-webkit-appearance:none;appearance:none}
+.find-box input::placeholder{color:#a8977a}
+.find-box input::-webkit-search-cancel-button{display:none}
+.find-clear{flex:none;min-height:48px;margin-left:8px;padding:0 16px;border:1px solid var(--line);background:transparent;color:var(--text-dim);font-size:.9375rem}
+
+/* แผ่นเมนู */
+.sheet{max-width:640px;margin:10px auto 0;padding:4px 12px 18px}
+@media (max-width:651px){.sheet{margin:10px 6px 0}}
+.miss{display:none!important}
+.js .cat{display:none}
+.js .cat.on,.js .searching .cat.hit{display:block}
+.js .searching .cat.on:not(.hit){display:none}
+.cat-h{margin:14px 0 4px;font-family:var(--f-head);font-weight:400;font-size:1.5rem;line-height:1.55;color:var(--text)}
+.sec{margin-top:18px}
+.sh{padding-bottom:10px;margin-bottom:2px;
+  background:linear-gradient(var(--gold),var(--gold)) left bottom/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) left calc(100% - 5px)/100% 1px no-repeat}
+.sh-en{margin:0;font-family:var(--f-head);font-weight:400;font-size:1.25rem;line-height:1.55;color:var(--gold)}
+.sh-en.latin{letter-spacing:.06em}
+.sh-th{margin:0;font-size:.9375rem;color:var(--text-dim);line-height:1.55}
+.items{list-style:none;margin:0;padding:0}
+
+/* รายการ: เลข | ชื่อ ....... ราคา */
+.it{position:relative;display:flex;align-items:flex-start;padding:12px 0 11px;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.no{flex:none;min-width:2.15rem;margin-right:.5rem;font-family:var(--f-head);font-size:1.1875rem;line-height:1.55;color:var(--brick-ink)}
+.bd{flex:1;min-width:0}
+.ln{display:flex;align-items:flex-end}
+.nm{min-width:0;font-weight:600;font-size:1.0625rem;line-height:1.55;overflow-wrap:break-word;word-break:break-word}
+.ld{flex:1 1 1.25rem;min-width:1.25rem;margin:0 .45rem .42em;border-bottom:2px dotted rgba(217,178,95,.6)}
+.pr{flex:none;font-family:var(--f-head);font-size:1.1875rem;line-height:1.55;color:var(--gold)}
+.sub{display:flex;align-items:flex-start}
+.tx{flex:1;min-width:0}
+.en{display:block;font-style:italic;font-size:.875rem;line-height:1.55;color:var(--text-dim)}
+.ds{margin:2px 0 0;font-size:.875rem;line-height:1.6;color:var(--text-dim)}
+
+/* ตราประทับ "แนะนำ" */
+.stamp{position:relative;float:right;width:62px;height:30px;margin:2px -2px 0 8px;color:var(--brick-ink);transform:rotate(-7deg)}
+.stamp svg{position:absolute;top:0;left:0;width:100%;height:100%}
+.stamp span{position:relative;display:block;text-align:center;font-family:var(--f-head);font-weight:400;font-size:13px;line-height:30px}
+
+/* รูปย่อ แบบรูปอัดสี */
+.ph{flex:none;margin:6px 2px 2px 12px;padding:3px;border:0;background:#f1e8d0;box-shadow:2px 2px 0 rgba(0,0,0,.45);transform:rotate(1.5deg);line-height:0}
+.it:nth-child(even) .ph{transform:rotate(-1.5deg)}
+.ph img{display:block;width:72px;height:72px;object-fit:cover;background:#3a2a1c}
+
+/* หมด: จางลง พร้อมตรายาง (ไม่ใช้สีอย่างเดียว) */
+.it.out .bd{opacity:.68}
+.sold{position:absolute;right:4.2rem;top:9px;padding:0 10px;border:2px solid var(--brick-ink);color:var(--brick-ink);background:rgba(23,16,11,.82);
+  font-family:var(--f-head);font-size:1rem;line-height:1.55;transform:rotate(-8deg);pointer-events:none}
+
+.empty,.none{margin:28px 0;text-align:center;color:var(--text-dim);font-size:1.0625rem}
+
+/* ท้ายหน้า */
+.credit{display:flex;justify-content:center;padding:28px 16px 8px}
+.credit p{margin:0;padding:10px 22px;border:12px solid transparent;border-image:var(--frame) 12 / 12px stretch;
+  font-family:var(--f-head);font-size:1.125rem;line-height:1.55;color:var(--gold)}
+
+/* ปุ่มลอยมุมขวาล่าง */
+.float{position:fixed;right:12px;bottom:calc(14px + var(--safe-b));z-index:30;display:flex;flex-direction:column;align-items:flex-end}
+.top{display:flex;align-items:center;min-height:48px;min-width:48px;padding:0 14px 0 10px;margin-top:8px;border:1px solid var(--gold);background:var(--bg);color:var(--gold);font-size:.875rem}
+.top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
+.song{order:2;display:block;margin-top:10px;padding:8px 22px;min-height:56px;background:var(--brick-deep);color:var(--text);text-decoration:none;
+  border:2px solid var(--gold);box-shadow:0 0 0 3px var(--bg),0 0 0 4px var(--gold);font-family:var(--f-script);font-size:1.5rem;line-height:1.55;transform:rotate(-2deg)}
+.top{order:1}
+
+/* ดูรูปเต็มจอ */
+.lb{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;
+  background:rgba(12,8,5,.94);opacity:0;transition:opacity .18s}
+.lb.show{opacity:1}
+.lb figure{margin:0;max-width:100%;text-align:center}
+.lb img{display:block;max-width:100%;max-height:72vh;margin:0 auto;border:6px solid #f1e8d0;background:#3a2a1c}
+.lb figcaption{margin-top:12px;font-size:1.0625rem;line-height:1.55}
+.lb-hint{margin:10px 0 0;font-size:.875rem;color:var(--text-dim)}

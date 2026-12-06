@@ -1,0 +1,25 @@
+/* September: สี ตัวอักษร และพื้นผิวร่วมของหน้าเมนูและหน้าแอดมินเมนู */
+:root{
+  --bg:#17100b;--surface:#221710;--line:#4a3520;
+  --text:#f3e6c4;--text-dim:#c9b88f;--gold:#d9b25f;
+  --brick:#c2402a;--brick-ink:#e2654c;--brick-deep:#7a2418;
+  --paper:#ecdcb4;--ink:#2a180d;--ok:#8fb573;--warn:#e0a13a;
+  --f-head:"Chonburi","Thonburi","Leelawadee UI","Tahoma",serif;
+  --f-body:"Sarabun","Sukhumvit Set","Thonburi","Leelawadee UI","Tahoma",sans-serif;
+  --f-script:"Pattaya","Chonburi","Thonburi",serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .87 0 0 0 0 .68 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+  --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40' fill='none' stroke='%23d9b25f'%3E%3Cpath stroke-width='2.5' d='M7.25 1.25H32.75A6 6 0 0 0 38.75 7.25V32.75A6 6 0 0 0 32.75 38.75H7.25A6 6 0 0 0 1.25 32.75V7.25A6 6 0 0 0 7.25 1.25Z'/%3E%3Cpath stroke-width='1' d='M10 6.5H30A3.5 3.5 0 0 0 33.5 10V30A3.5 3.5 0 0 0 30 33.5H10A3.5 3.5 0 0 0 6.5 30V10A3.5 3.5 0 0 0 10 6.5Z'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--text);background:var(--grain),var(--bg);
+  font-family:var(--f-body);font-size:1rem;line-height:1.6;overflow-x:hidden}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* กรอบเส้นคู่ (หนานอก บางใน) มุมบากแบบตั๋ว */
+.frame{border:12px solid transparent;border-image:var(--frame) 12 / 12px stretch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}}

@@ -6,6 +6,7 @@ const { createFileStorage, createPgStorage, createPool } = require('./keystorage
 const { createAppFileStorage, createAppPgStorage } = require('./appstorage');
 const rotation = require('./rotation');
 const { createSearchCache } = require('./searchcache');
+const { createMenu } = require('./menu');
 
 function videoId(text) {
   try {
@@ -57,6 +58,9 @@ function createApp({
   // ใช้เฉพาะย้าย key ที่เวอร์ชันก่อนเข้ารหัสไว้ใน data.json ไม่ต้องตั้งก็ได้
   legacySecret = process.env.ENCRYPTION_SECRET,
   trustProxy = process.env.TRUST_PROXY === '1' || !!process.env.RENDER,
+  // เมนูอาหาร: ไม่มี DATABASE_URL = เก็บใน menu.json และโฟลเดอร์ menu-images ข้าง data.json
+  menuFile = path.join(path.dirname(dataFile), 'menu.json'), menuImageDir = path.join(path.dirname(dataFile), 'menu-images'),
+  menuSeedFile = path.join(__dirname, 'menu-seed.json'), menuStorage = null,
 } = {}) {
   // ---------- ที่เก็บข้อมูล: ฐานข้อมูล (มี DATABASE_URL) หรือไฟล์ ----------
   // ครั้งแรกที่ใช้ฐานข้อมูล ระบบย้าย data.json และ api-keys.json เดิมเข้าไปให้เอง (ไม่ทับข้อมูลที่มีอยู่ ไม่ลบไฟล์)
@@ -96,6 +100,7 @@ function createApp({
       await flushDb();
     }
   })();
+  const menu = createMenu({ pool, file: menuFile, imageDir: menuImageDir, seedFile: menuSeedFile, publicUrl, storage: menuStorage, after: ready });
   // โหลดไม่สำเร็จ: ไม่เริ่มทำงานเลย (ไม่เขียนข้อมูลว่างทับของเดิม) ข้อความไม่มี URL หรือรหัสผ่าน
   ready.catch(e => console.error('เปิดที่เก็บข้อมูลไม่สำเร็จ:', e.message));
   // เรียก YouTube ด้วย key ที่เลือกอยู่ โควตาหมดให้จดไว้เพื่อแจ้งเตือน แต่ไม่สลับไปใช้ key อื่นเอง
@@ -339,12 +344,19 @@ function createApp({
     res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
   };
   // ไฟล์ร่วมของทั้งสองหน้า (กำหนดชื่อตายตัว ไม่อ่านไฟล์ตาม path ที่ส่งมา)
-  const assets = { '/app.css': ['app.css', 'text/css; charset=utf-8'], '/search.js': ['search.js', 'text/javascript; charset=utf-8'] };
-  const readBody = req => new Promise((ok, no) => {
-    let b = '';
-    req.on('data', c => { b += c; if (b.length > 4000) req.destroy(); });
+  const assets = { '/app.css': ['app.css', 'text/css; charset=utf-8'], '/search.js': ['search.js', 'text/javascript; charset=utf-8'],
+    '/menu-theme.css': ['menu-theme.css', 'text/css; charset=utf-8'], '/menu-admin.css': ['menu-admin.css', 'text/css; charset=utf-8'],
+    '/menu-admin.js': ['menu-admin.js', 'text/javascript; charset=utf-8'] };
+  // ข้อมูลเกินขนาด: อ่านทิ้งจนจบแล้วตอบ 413 (ไม่เก็บไว้ในหน่วยความจำ)
+  const readBody = (req, limit = 4000) => new Promise((ok, no) => {
+    let b = '', over = false;
+    req.setEncoding('utf8');
+    req.on('data', c => { if (over) return; b += c; if (b.length > limit) { over = true; b = ''; } });
     req.on('error', no);
-    req.on('end', () => { try { const v = JSON.parse(b); ok(v && typeof v === 'object' ? v : {}); } catch { ok({}); } });
+    req.on('end', () => {
+      if (over) return no(new HttpError(413, 'ข้อมูลใหญ่เกินไป'));
+      try { const v = JSON.parse(b); ok(v && typeof v === 'object' ? v : {}); } catch { ok({}); }
+    });
   });
   const token = req => (req.headers.cookie || '').match(/(?:^|;\s*)sid=([a-f0-9]{48})/)?.[1];
 
@@ -358,6 +370,9 @@ function createApp({
         if (url === '/') return page(res, 'guest.html');
         if (url === '/admin') return page(res, 'admin.html');
         if (Object.hasOwn(assets, url)) return page(res, ...assets[url]);
+        if (url === '/menu/admin') return page(res, 'menu-admin.html');
+        if (await menu.handleGet(req, res, url, send)) return;
+        if (url === '/api/menu/admin/state') return send(res, 200, admin ? await menu.adminState(req) : fail(401, 'กรุณาเข้าสู่ระบบ'));
         if (url === '/api/state') return send(res, 200, { current: db.current, queue: db.queue });
         if (url === '/api/admin/state') {
           if (!admin) fail(401, 'กรุณาเข้าสู่ระบบ');
@@ -372,6 +387,13 @@ function createApp({
       }
       // บังคับ JSON เพื่อกันเว็บอื่นส่งฟอร์มมาสั่งงาน
       if (req.method !== 'POST' || !(req.headers['content-type'] || '').startsWith('application/json')) fail(404, 'ไม่พบหน้า');
+      // เมนูอาหาร: ทุกคำสั่งแก้ไขต้องเข้าสู่ระบบก่อน (ตรวจก่อนอ่านข้อมูล จะได้ไม่ต้องรับรูปจากคนที่ไม่ได้เข้าสู่ระบบ)
+      if (url.startsWith('/api/menu/')) {
+        if (!url.startsWith('/api/menu/admin/')) fail(404, 'ไม่พบหน้า');
+        if (!admin) fail(401, 'กรุณาเข้าสู่ระบบ');
+        const b = await readBody(req, url === '/api/menu/admin/image' ? 800_000 : 200_000);
+        return send(res, 200, await menu.handleAdminPost(url, b));
+      }
       const body = await readBody(req);
       if (url === '/api/login') {
         const ip = req.socket.remoteAddress, now = Date.now();
@@ -400,13 +422,14 @@ function createApp({
       send(res, typeof e.code === 'number' ? e.code : 500, { error: typeof e.code === 'number' ? e.message : 'ระบบขัดข้อง' });
     }
   });
-  server.ready = ready;
+  server.ready = Promise.all([ready, menu.ready]);
+  server.menu = menu;
   server.storageKind = appStore.kind === 'postgres' || storage.kind === 'postgres' ? 'postgres' : 'file';
   // ปิดเซิร์ฟเวอร์: บันทึกที่ค้างให้เสร็จ แล้วปิดการเชื่อมต่อฐานข้อมูล
   server.shutdown = async () => {
     await new Promise(r => server.close(() => r()));
     await ready.then(() => Promise.all([flushDb(), keys.flush()])).catch(e => console.error('บันทึกก่อนปิดไม่สำเร็จ:', e.message));
-    await storage.close(); await appStore.close();
+    await storage.close(); await appStore.close(); await menu.close().catch(() => {});
     await pool?.end().catch(() => {});
   };
   return server;
@@ -429,8 +452,8 @@ if (require.main === module) {
   const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
   // เชื่อมต่อที่เก็บไม่ได้ = หยุดทันที (ไม่เปิดเว็บแล้วเขียนข้อมูลว่างทับของเดิม)
   server.ready.then(() => server.listen(port, '0.0.0.0', () => console.log(`พร้อมใช้งานที่พอร์ต ${port}\n` +
-    (publicUrl ? `แอดมิน: ${publicUrl.replace(/\/+$/, '')}/admin\nลิงก์ลูกค้า (QR): ${publicUrl.replace(/\/+$/, '')}/`
-      : `แอดมิน (เครื่องเล่นเพลง): http://localhost:${port}/admin\nลิงก์ลูกค้า (QR): http://${lanIP()}:${port}/`))),
+    (publicUrl ? `แอดมิน: ${publicUrl.replace(/\/+$/, '')}/admin\nลิงก์ลูกค้า (QR): ${publicUrl.replace(/\/+$/, '')}/\nเมนูอาหาร: ${publicUrl.replace(/\/+$/, '')}/menu (แอดมินเมนู /menu/admin)`
+      : `แอดมิน (เครื่องเล่นเพลง): http://localhost:${port}/admin\nลิงก์ลูกค้า (QR): http://${lanIP()}:${port}/\nเมนูอาหาร: http://${lanIP()}:${port}/menu (แอดมินเมนู http://localhost:${port}/menu/admin)`))),
     () => { console.error('เริ่มระบบไม่สำเร็จ จึงหยุดทำงาน (ไม่ได้เขียนทับข้อมูลเดิม)'); process.exit(1); });
   // Render ส่ง SIGTERM ตอนรีสตาร์ต/deploy ใหม่: บันทึกที่ค้างให้เสร็จก่อนปิด
   for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.shutdown().finally(() => process.exit(0)));
