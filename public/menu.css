@@ -19,12 +19,12 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .tabs-wrap.l::before,.tabs-wrap.r::after{opacity:1}
 .tabs{display:flex;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 4px}
 .tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;scroll-snap-align:center;min-height:48px;margin-right:8px;padding:0 20px;border:1px solid var(--line);background:var(--surface);
+.tab{flex:none;display:flex;align-items:center;scroll-snap-align:center;min-height:48px;margin-right:8px;padding:0 20px;text-decoration:none;border:1px solid var(--line);background:var(--surface);
   font-family:var(--f-head);font-size:1rem;line-height:1.55;color:var(--text);
   -webkit-mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
   mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
   transition:background-color .15s,color .15s}
-.tab[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.tab[aria-current=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
 .fs{flex:none;width:52px;min-height:48px;margin:0 8px 0 4px;border:1px solid var(--gold);background:transparent;color:var(--gold);
   font-family:var(--f-head);font-size:1.0625rem;line-height:1}
 .fs span{font-size:.8125rem;vertical-align:super}
@@ -44,10 +44,12 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .sheet{max-width:640px;margin:10px auto 0;padding:4px 12px 18px}
 @media (max-width:651px){.sheet{margin:10px 6px 0}}
 .miss{display:none!important}
-.js .cat{display:none}
-.js .cat.on,.js .searching .cat.hit{display:block}
-.js .searching .cat.on:not(.hit){display:none}
-.cat-h{margin:14px 0 4px;font-family:var(--f-head);font-weight:400;font-size:1.5rem;line-height:1.55;color:var(--text)}
+/* หมวด: เรียงต่อกันทั้งหน้า หัวป้ายคั่นกลาง เผื่อระยะให้แถบหมวดไม่บังหัวป้าย */
+.cat{scroll-margin-top:calc(var(--bar-h,68px) + 8px)}
+.cat+.cat{margin-top:40px}
+.cat-h{display:flex;align-items:center;margin:16px 0 4px;font-family:var(--f-head);font-weight:400;font-size:1.5rem;line-height:1.55;text-align:center}
+.cat-h::before,.cat-h::after{content:"";flex:1 1 0;min-width:10px;height:6px;border-top:2px solid var(--gold);border-bottom:1px solid var(--gold)}
+.cat-h span{flex:0 1 auto;min-width:0;margin:0 8px;padding:2px 14px;border:12px solid transparent;border-image:var(--frame) 12 / 12px stretch;color:var(--text);overflow-wrap:break-word}
 .sec{margin-top:18px}
 .sh{padding-bottom:10px;margin-bottom:2px;
   background:linear-gradient(var(--gold),var(--gold)) left bottom/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) left calc(100% - 5px)/100% 1px no-repeat}

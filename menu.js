@@ -121,11 +121,25 @@ function itemHtml(i) {
       `</div>` : '') +
     `</div>` + (i.sold_out ? `<span class="sold">หมด</span>` : '') + `</li>`;
 }
+// ลิงก์ตรงไปหมวด /menu#steak: หมวดตั้งต้นใช้ชื่ออังกฤษสั้น ๆ หมวดที่แอดมินเพิ่มใช้ชื่ออังกฤษ (ถ้ามี) หรือ cat-<id>
+const SLUGS = { 'สเต็ก': 'steak', 'ทานเล่น': 'snacks', 'กับข้าว': 'sides', 'จานเดียว': 'plates', 'เครื่องดื่ม': 'drinks' };
+const PAGE_IDS = new Set(['menu', 'q', 'qx', 'fs', 'top', 'lb', 'lbimg', 'lbcap', 'none', 'oval']);
+function categorySlugs(categories) {
+  const used = new Set();
+  return categories.map(c => {
+    let s = SLUGS[c.name.trim()] || c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+    if (!/^[a-z]/.test(s)) s = 'cat-' + c.id;
+    if (used.has(s) || PAGE_IDS.has(s)) s += '-' + c.id;
+    used.add(s);
+    return s;
+  });
+}
 function renderMenuPage({ categories, songButton }, tpl) {
+  const slugs = categorySlugs(categories);
   const tabs = categories.map((c, n) =>
-    `<button type="button" role="tab" class="tab" id="t-${c.id}" aria-controls="c-${c.id}" aria-selected="${n === 0}">${esc(c.name)}</button>`).join('');
-  const body = categories.length ? categories.map((c, n) => `<section class="cat${n === 0 ? ' on' : ''}" id="c-${c.id}" role="tabpanel" aria-labelledby="t-${c.id}">` +
-    `<h2 class="cat-h">${esc(c.name)}</h2>` +
+    `<a class="tab" href="#${slugs[n]}" data-for="${slugs[n]}"${n === 0 ? ' aria-current="true"' : ''}>${esc(c.name)}</a>`).join('');
+  const body = categories.length ? categories.map((c, n) => `<section class="cat" id="${slugs[n]}" data-id="${c.id}" aria-labelledby="h_${slugs[n]}">` +
+    `<h2 class="cat-h" id="h_${slugs[n]}"><span>${esc(c.name)}</span></h2>` +
     c.sections.map(s => `<div class="sec"><header class="sh">` +
       (s.title_en ? `<h3 class="sh-en${latin(s.title_en) ? ' latin' : ''}">${esc(s.title_en)}</h3>` : '') +
       (s.title_th ? (s.title_en ? `<p class="sh-th">${esc(s.title_th)}</p>` : `<h3 class="sh-en">${esc(s.title_th)}</h3>`) : '') +
@@ -373,4 +387,4 @@ function createMenu({ pool = null, file, imageDir, seedFile = path.join(__dirnam
   return { ready, handleGet, adminState, handleAdminPost, kind: store.kind, close: () => chain.then(() => store.close()), view: () => tree(menu) };
 }
 
-module.exports = { createMenu, renderMenuPage, sniff, esc, MAX_IMAGE, MAX_THUMB };
+module.exports = { createMenu, renderMenuPage, categorySlugs, sniff, esc, MAX_IMAGE, MAX_THUMB };

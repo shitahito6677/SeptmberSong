@@ -354,3 +354,24 @@ test('หน้าเมนูส่งแบบบีบอัดและใ�
   assert.match(html, /Develop by ธันวา/);
   assert.match(html, /<html lang="th">/);
 });
+
+test('หน้าเดียวเลื่อนยาว: ทุกหมวดอยู่ในหน้า มี id อังกฤษสั้น ๆ และแท็บเป็นลิงก์วาร์ป', async t => {
+  const s = await start(t, { dir: tmp() });
+  const page = (await s.call('/menu')).data;
+  const ids = [...page.matchAll(/<section class="cat" id="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['steak', 'snacks', 'sides', 'plates', 'drinks']);
+  assert.deepEqual([...page.matchAll(/<a class="tab" href="#([^"]+)"/g)].map(m => m[1]), ids);
+  assert.equal((page.match(/aria-current="true"/g) || []).length, 1);
+  assert.ok(!page.includes('role="tab"') && !page.includes('class="cat on"'), 'ไม่ซ่อนหมวดแบบแท็บแล้ว');
+  // ทุกรายการอยู่ในหน้าเดียว และข้อความ/ราคาไม่เปลี่ยน
+  assert.equal((page.match(/<li class="it/g) || []).length, seedItems.length);
+  assert.match(page, /<h2 class="cat-h" id="h_drinks"><span>เครื่องดื่ม<\/span><\/h2>/);
+  // หมวดที่แอดมินเพิ่ม: ชื่ออังกฤษ → slug, ชื่อไทย/ซ้ำ/ชนกับ id ในหน้า → มีเลขต่อท้าย
+  const add = async name => (await s.call('/api/menu/admin/category/create', { name })).data.id;
+  const a = await add('Desserts & Cake'), b = await add('ของหวาน'), c = await add('Top'), d = await add('สเต็ก');
+  const page2 = (await s.call('/menu')).data;
+  const ids2 = [...page2.matchAll(/<section class="cat" id="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids2.slice(5), ['desserts-cake', `cat-${b}`, `top-${c}`, `steak-${d}`]);
+  assert.equal(new Set(ids2).size, ids2.length);
+  assert.ok(a);
+});
